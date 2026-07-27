@@ -9,6 +9,7 @@ import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
 import expo.modules.image.ExpoImageModule
 import expo.modules.image.ExpoImageViewWrapper
+import expo.modules.image.ImageViewWrapperTarget
 import expo.modules.image.decodedsource.DecodedModel
 import expo.modules.image.enums.ImageCacheType
 import expo.modules.image.records.ImageErrorEvent
@@ -56,6 +57,8 @@ class GlideRequestListener(
       ?: resource.intrinsicWidth
     val intrinsicHeight = (resource as? SVGPictureDrawable)?.svgIntrinsicHeight
       ?: resource.intrinsicHeight
+
+    (target as? ImageViewWrapperTarget)?.cacheType = ImageCacheType.fromNativeValue(dataSource)
 
     val imageWrapper = expoImageViewWrapper.get() ?: return false
     val appContext = imageWrapper.appContext

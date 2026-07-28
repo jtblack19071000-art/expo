@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.core.net.toUri
+import expo.modules.medialibrary.assets.maybeRotateAssetSize
 import expo.modules.medialibrary.next.exceptions.AssetPropertyNotFoundException
 import expo.modules.medialibrary.next.extensions.resolver.extractAssetContentUri
 import expo.modules.medialibrary.next.extensions.resolver.queryAssetData
@@ -36,15 +37,20 @@ class AssetMapper(private val contentResolver: ContentResolver) {
       MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
     )
 
+    val (width, height) = mapDisplaySize(
+      imageAsset.width,
+      imageAsset.height,
+      imageAsset.orientation,
+      contentUri
+    )
+
     return AssetInfo(
       id = contentUri,
       uri = mapUri(imageAsset.data)
         ?: throw AssetPropertyNotFoundException("Uri"),
       mediaType = MediaType.IMAGE,
-      width = mapWidth(imageAsset.width, contentUri)
-        ?: throw AssetPropertyNotFoundException("Width"),
-      height = mapHeight(imageAsset.height, contentUri)
-        ?: throw AssetPropertyNotFoundException("Height"),
+      width = width,
+      height = height,
       creationTime = mapCreationTime(imageAsset.dateTaken),
       modificationTime = mapModificationTime(imageAsset.dateModified),
       duration = null,
@@ -60,15 +66,20 @@ class AssetMapper(private val contentResolver: ContentResolver) {
       MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
     )
 
+    val (width, height) = mapDisplaySize(
+      videoAsset.width,
+      videoAsset.height,
+      videoAsset.orientation,
+      contentUri
+    )
+
     return AssetInfo(
       id = contentUri,
       uri = mapUri(videoAsset.data)
         ?: throw AssetPropertyNotFoundException("Uri"),
       mediaType = MediaType.VIDEO,
-      width = mapWidth(videoAsset.width, contentUri)
-        ?: throw AssetPropertyNotFoundException("Width"),
-      height = mapHeight(videoAsset.height, contentUri)
-        ?: throw AssetPropertyNotFoundException("Height"),
+      width = width,
+      height = height,
       creationTime = mapCreationTime(videoAsset.dateTaken),
       modificationTime = mapModificationTime(videoAsset.dateModified),
       duration = mapDuration(videoAsset.duration),
@@ -101,12 +112,13 @@ class AssetMapper(private val contentResolver: ContentResolver) {
   }
 
   fun toMetadata(fileAsset: MediaStoreFile): AssetMetadata {
+    val (width, height) = mapSize(fileAsset.width, fileAsset.height, fileAsset.orientation)
     return AssetMetadata(
       id = extractAssetContentUri(fileAsset.id, fileAsset.mediaType),
       mediaType = fileAsset.mediaType?.let { MediaType.fromMediaStoreValue(it) }
         ?: MediaType.UNKNOWN,
-      width = fileAsset.width,
-      height = fileAsset.height,
+      width = width,
+      height = height,
       creationTime = mapCreationTime(fileAsset.dateTaken),
       modificationTime = mapModificationTime(fileAsset.dateModified),
       duration = mapDuration(fileAsset.duration),
@@ -125,6 +137,28 @@ class AssetMapper(private val contentResolver: ContentResolver) {
     return transformDimension(mediaStoreWidth, contentUri) {
       downloadBitmapAndGet(contentUri) { it.outWidth }
     }
+  }
+
+  // MediaStore's WIDTH/HEIGHT columns hold the raw pixel-buffer size; assets
+  // with ORIENTATION 90 or 270 are displayed with the two swapped.
+  fun mapSize(mediaStoreWidth: Int?, mediaStoreHeight: Int?, mediaStoreOrientation: Int?): Pair<Int?, Int?> =
+    if (mediaStoreWidth != null && mediaStoreHeight != null) {
+      maybeRotateAssetSize(mediaStoreWidth, mediaStoreHeight, mediaStoreOrientation ?: 0)
+    } else {
+      mediaStoreWidth to mediaStoreHeight
+    }
+
+  private suspend fun mapDisplaySize(
+    mediaStoreWidth: Int?,
+    mediaStoreHeight: Int?,
+    mediaStoreOrientation: Int?,
+    contentUri: Uri
+  ): Pair<Int, Int> {
+    val width = mapWidth(mediaStoreWidth, contentUri)
+      ?: throw AssetPropertyNotFoundException("Width")
+    val height = mapHeight(mediaStoreHeight, contentUri)
+      ?: throw AssetPropertyNotFoundException("Height")
+    return maybeRotateAssetSize(width, height, mediaStoreOrientation ?: 0)
   }
 
   private suspend fun transformDimension(

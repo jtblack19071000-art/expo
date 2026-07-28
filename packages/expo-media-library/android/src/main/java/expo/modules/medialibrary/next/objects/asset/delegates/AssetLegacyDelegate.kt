@@ -13,8 +13,7 @@ import expo.modules.medialibrary.next.extensions.getOrThrow
 import expo.modules.medialibrary.next.extensions.resolver.deleteBy
 import expo.modules.medialibrary.next.extensions.resolver.queryAssetDisplayName
 import expo.modules.medialibrary.next.extensions.resolver.queryAssetDuration
-import expo.modules.medialibrary.next.extensions.resolver.queryAssetHeight
-import expo.modules.medialibrary.next.extensions.resolver.queryAssetWidth
+import expo.modules.medialibrary.next.extensions.resolver.queryAssetDisplaySize
 import expo.modules.medialibrary.next.extensions.resolver.queryAssetData
 import expo.modules.medialibrary.next.extensions.resolver.queryAssetDateModified
 import expo.modules.medialibrary.next.extensions.resolver.queryAssetDateTaken
@@ -88,21 +87,22 @@ class AssetLegacyDelegate(
     contentResolver.queryAssetDisplayName(contentUri)
       ?: throw AssetPropertyNotFoundException("Filename")
 
-  override suspend fun getHeight(): Int {
-    val mediaStoreHeight = contentResolver.queryAssetHeight(contentUri)
-    return assetMapper.mapHeight(mediaStoreHeight, contentUri)
+  override suspend fun getHeight(): Int =
+    contentResolver.queryAssetDisplaySize(contentUri, assetMapper).second
       ?: throw AssetPropertyNotFoundException("Height")
-  }
 
-  override suspend fun getWidth(): Int {
-    val mediaStoreWidth = contentResolver.queryAssetWidth(contentUri)
-    return assetMapper.mapWidth(mediaStoreWidth, contentUri)
+  override suspend fun getWidth(): Int =
+    contentResolver.queryAssetDisplaySize(contentUri, assetMapper).first
       ?: throw AssetPropertyNotFoundException("Width")
-  }
 
   override suspend fun getShape(): Shape? {
-    val width = getWidth()
-    val height = getHeight()
+    val (width, height) = contentResolver.queryAssetDisplaySize(contentUri, assetMapper)
+    if (width == null) {
+      throw AssetPropertyNotFoundException("Width")
+    }
+    if (height == null) {
+      throw AssetPropertyNotFoundException("Height")
+    }
     return Shape(width, height).takeIf { width > 0 && height > 0 }
   }
 

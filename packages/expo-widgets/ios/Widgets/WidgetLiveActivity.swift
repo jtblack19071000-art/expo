@@ -16,8 +16,12 @@ public struct WidgetLiveActivity: Widget {
   
   let widgetContext: AppContext = AppContext()
   
-  var environment: [String: Any] {
-    return getLiveActivityEnvironment(environment: env)
+  func environment(for context: ActivityViewContext<LiveActivityAttributes>) -> [String: Any] {
+    var env: [String: Any] = getLiveActivityEnvironment(environment: self.env)
+    if #available(iOS 16.2, *) {
+      env["isStale"] = context.isStale
+    }
+    return env
   }
 
   public init() {}
@@ -27,14 +31,14 @@ public struct WidgetLiveActivity: Widget {
       let nodes = getLiveActivityNodes(
         forName: context.state.name,
         props: context.state.props,
-        environment: environment
+        environment: environment(for: context)
       )
       LiveActivityBannerView(context: context, nodes: nodes)
     } dynamicIsland: { context in
       let nodes = getLiveActivityNodes(
         forName: context.state.name,
         props: context.state.props,
-        environment: environment
+        environment: environment(for: context)
       )
       return DynamicIsland {
         DynamicIslandExpandedRegion(.center) {

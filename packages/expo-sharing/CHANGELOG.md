@@ -8,6 +8,8 @@
 
 ### 🐛 Bug fixes
 
+- [iOS] Respect the declared `UTI`/`mimeType` when sharing. ([#48052](https://github.com/expo/expo/pull/48052) by [@behenate](https://github.com/behenate))
+
 ### 💡 Others
 
 ## 56.0.14 — 2026-05-26
